@@ -46,10 +46,13 @@ runs:
   steps:
     - id: repoName
       if: ${{ !inputs.image }}
-      uses: notiz-dev/github-action-json-property@a5a9c668b16513c737c3e1f8956772c99c73f6e8 # release
-      with:
-        path: '${{ inputs.path_to_package_json }}/package.json'
-        prop_path: 'name'
+      shell: bash
+      env:
+        PACKAGE_JSON: ${{ inputs.path_to_package_json }}/package.json
+      # Fails when the name is missing or empty
+      run: |
+        name="$(jq -er '.name | select(. != "")' "$PACKAGE_JSON")"
+        echo "prop=$name" >> "$GITHUB_OUTPUT"
 
     - if: ${{ !inputs.image }}
       shell: bash
@@ -65,13 +68,17 @@ runs:
         credentials_json: ${{ inputs.gcp_credentials }}
         
     - name: Set up Cloud SDK
-      uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2
+      uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
         
     - name: Get current version of the package
       id: package-version
-      uses: martinbeentjes/npm-get-version-action@7aa1d82604bb2dbe377a64ca35e692e6fe333c9c # master
-      with:
-        path: ${{ inputs.path_to_package_json }}
+      shell: bash
+      env:
+        PACKAGE_JSON: ${{ inputs.path_to_package_json }}/package.json
+      # Never fails: an unreadable file gives an empty version, a missing version gives "null"
+      run: |
+        version="$(jq '.version' "$PACKAGE_JSON" | tr -d '"' || true)"
+        echo "current-version=$version" >> "$GITHUB_OUTPUT"
 
     - name: Authorize docker cli
       shell: bash
@@ -105,7 +112,10 @@ runs:
           suffix=
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@f211e3e9ded2d9377c8cadc4489a4e38014bc4c9 # v1
+      uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      with:
+        # Removing the builder at the end of the job is wasted time on a runner that is thrown away
+        cleanup: false
 
     - name: Build and push production image
       uses: docker/build-push-action@1104d471370f9806843c095c1db02b5a90c5f8b6 # v3
