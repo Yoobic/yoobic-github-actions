@@ -107,7 +107,7 @@ runs:
 
     - name: Configure gcp artifact
       if: ${{ inputs.gcp_credentials }}
-      run: npx google-artifactregistry-auth
+      run: npx google-artifactregistry-auth@3.5.0
       shell: bash
 
     # We only skip the install path if there is an exact cache hit. If not we restored the not exact cahce so we run an npm install again

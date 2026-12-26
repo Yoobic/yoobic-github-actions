@@ -16,7 +16,7 @@ runs:
 
     - name: Authorize npm registry
       shell: bash
-      run: npx google-artifactregistry-auth
+      run: npx google-artifactregistry-auth@3.5.0
 
     - name: Build
       run: npm run build --if-present
