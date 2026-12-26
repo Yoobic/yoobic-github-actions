@@ -130,4 +130,5 @@ runs:
         push: true
         tags: ${{ steps.meta.outputs.tags }}
         cache-from: type=gha
-        cache-to: type=gha,mode=max
+        # No other tag or branch can read a cache that was written on a tag
+        cache-to: ${{ github.ref_type != 'tag' && 'type=gha,mode=max' || '' }}
