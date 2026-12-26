@@ -50,21 +50,30 @@ runs:
         credentials_json: ${{ inputs.gcp_credentials }}
 
     - name: Setting up the execution env
+      id: setup-node
       uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610 # v3
       with:
         node-version-file: '.nvmrc'
 
+    # yarn.lock does not list the packages of this repository. Their versions are left out: a release changes only those
+    - name: Hash the package manifests
+      id: manifests
+      run: |
+        hash="$(git ls-files -z -- package.json '*/package.json' | xargs -0 jq -ncS '
+          [inputs | {file: input_filename, name, bin, workspaces, resolutions, dependencies, devDependencies, optionalDependencies}]
+          | map(.name | strings) as $own | del(.[][]? | objects | .[$own[]])' | sha256sum | cut -d ' ' -f 1)"
+        echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      shell: bash
+
+    # No branch or tag name in the key: branches and tags can read the entries of the default branch
     - name: Cache dependencies
       id: cache-dependencies
       uses: actions/cache@6f8efc29b200d32929f49075959781ed54ec270c # v3
       with:
         path: '**/node_modules'
-        key:  node_modules-${{ github.ref_name }}-${{ hashFiles('./yarn.lock') }}
+        key: node_modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('./yarn.lock', './.npmrc', './.yarnrc') }}-${{ steps.manifests.outputs.hash }}
         restore-keys: |
-          node_modules-${{ github.ref_name  }}-
-          node_modules-master-
-          node_modules-main
-          node_modules-
+          node_modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-node.outputs.node-version }}-
 
     - name: Configure gcp artifact
       if: ${{ inputs.gcp_credentials }}
